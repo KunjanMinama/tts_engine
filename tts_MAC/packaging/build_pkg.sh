@@ -107,8 +107,10 @@ cp "$TTS_MAC_DIR/packaging/postinstall" "$SCRIPTS_DIR/postinstall"
 if [ -d "$TTS_MAC_DIR/voices" ]; then
     cp -R "$TTS_MAC_DIR/voices/." "$STAGE_HOME/app/defaults/voices/"
 fi
-if [ -d "$TTS_MAC_DIR/ssl" ]; then
-    cp -R "$TTS_MAC_DIR/ssl/." "$STAGE_HOME/app/defaults/ssl/" 2>/dev/null || true
+if [ -f "$TTS_MAC_DIR/ssl/cert.pem" ] && [ -f "$TTS_MAC_DIR/ssl/key.pem" ]; then
+    cp "$TTS_MAC_DIR/ssl/cert.pem" "$STAGE_HOME/app/defaults/ssl/cert.pem"
+    cp "$TTS_MAC_DIR/ssl/key.pem" "$STAGE_HOME/app/defaults/ssl/key.pem"
+    chmod 600 "$STAGE_HOME/app/defaults/ssl/key.pem"
 fi
 
 # Bundle local pre-staged IndicF5/Vocos directories or hf_cache if present

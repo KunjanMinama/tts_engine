@@ -43,10 +43,12 @@ jobs:
         run: |
           if [ -n "$SSL_CERT_PEM" ] && [ -n "$SSL_KEY_PEM" ]; then
             mkdir -p tts_MAC/ssl
-            printf "%s\n" "$SSL_CERT_PEM" > tts_MAC/ssl/cert.pem
-            printf "%s\n" "$SSL_KEY_PEM" > tts_MAC/ssl/key.pem
+            printf "%s\n" "$SSL_CERT_PEM" | tr -d '\r' > tts_MAC/ssl/cert.pem
+            printf "%s\n" "$SSL_KEY_PEM" | tr -d '\r' > tts_MAC/ssl/key.pem
             chmod 600 tts_MAC/ssl/key.pem
-            echo "Injected SSL certificates into tts_MAC/ssl/"
+            openssl x509 -in tts_MAC/ssl/cert.pem -noout -subject -dates
+            diff -u <(openssl x509 -in tts_MAC/ssl/cert.pem -pubkey -noout) <(openssl pkey -in tts_MAC/ssl/key.pem -pubout)
+            echo "Injected and verified SSL certificates into tts_MAC/ssl/"
           else
             echo "No SSL_CERT_PEM/SSL_KEY_PEM secrets configured; copy cert.pem + key.pem into /Library/Application Support/BizVoiceTTS/ssl/ on Mac Studio."
           fi
@@ -77,6 +79,9 @@ jobs:
           INCLUDE_INDICF5: ${{ inputs.include_indicf5_weights == false && '0' || '1' }}
           RUN_SMOKE_TEST: ${{ inputs.run_offline_smoke_test == false && '0' || '1' }}
         run: |
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [[ "${GITHUB_REF_NAME:-}" == tts-mac-v* ]]; then
+            export PKG_VERSION="${GITHUB_REF_NAME#tts-mac-v}"
+          fi
           ./tts_MAC/packaging/build_pkg.sh
 
       - name: Generate SHA-256 checksum
