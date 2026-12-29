@@ -17,13 +17,23 @@ on:
         type: boolean
         required: false
         default: true
+      runner:
+        description: "macOS arm64 runner image"
+        type: choice
+        options:
+          - macos-15
+          - macos-14
+          - macos-26
+          - macos-latest
+        required: false
+        default: "macos-15"
   push:
     tags:
       - "tts-mac-v*"
 
 jobs:
   build-mac-pkg:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
 
     steps:
