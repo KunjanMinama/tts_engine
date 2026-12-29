@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+
+LABEL="com.bizvoice.tts"
+AGENT_PLIST="/Library/LaunchAgents/com.bizvoice.tts.plist"
+DAEMON_PLIST="/Library/LaunchDaemons/com.bizvoice.tts.plist"
+
+# Gracefully stop any running agent/daemon before upgrading app/ and python/
+if [ -f "$DAEMON_PLIST" ]; then
+    launchctl bootout "system/${LABEL}" >/dev/null 2>&1 || true
+fi
+
+CONSOLE_USER="$(stat -f '%Su' /dev/console 2>/dev/null || echo '')"
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ]; then
+    CONSOLE_UID="$(id -u "$CONSOLE_USER" 2>/dev/null || echo '')"
+    if [ -n "$CONSOLE_UID" ]; then
+        launchctl bootout "gui/${CONSOLE_UID}/${LABEL}" >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

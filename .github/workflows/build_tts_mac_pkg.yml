@@ -1,0 +1,95 @@
+name: Build BizVoice Mac TTS (.pkg)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Installer package version"
+        required: false
+        default: "1.0.0"
+      include_indicf5_weights:
+        description: "Bundle AI4Bharat IndicF5 + Vocos offline weights in .pkg"
+        type: boolean
+        required: false
+        default: true
+      run_offline_smoke_test:
+        description: "Run offline HF_HUB_OFFLINE=1 IndicF5 synthesis test before packaging"
+        type: boolean
+        required: false
+        default: true
+  push:
+    tags:
+      - "tts-mac-v*"
+
+jobs:
+  build-mac-pkg:
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Apple Silicon runner and available disk
+        run: |
+          uname -a
+          sw_vers
+          df -h
+
+      - name: Inject optional SSL certificates from secrets
+        env:
+          SSL_CERT_PEM: ${{ secrets.SSL_CERT_PEM }}
+          SSL_KEY_PEM: ${{ secrets.SSL_KEY_PEM }}
+        run: |
+          if [ -n "$SSL_CERT_PEM" ] && [ -n "$SSL_KEY_PEM" ]; then
+            mkdir -p tts_MAC/ssl
+            printf "%s\n" "$SSL_CERT_PEM" > tts_MAC/ssl/cert.pem
+            printf "%s\n" "$SSL_KEY_PEM" > tts_MAC/ssl/key.pem
+            chmod 600 tts_MAC/ssl/key.pem
+            echo "Injected SSL certificates into tts_MAC/ssl/"
+          else
+            echo "No SSL_CERT_PEM/SSL_KEY_PEM secrets configured; copy cert.pem + key.pem into /Library/Application Support/BizVoiceTTS/ssl/ on Mac Studio."
+          fi
+
+      - name: Normalize LF endings and make macOS scripts executable
+        run: |
+          perl -pi -e 's/\r\n/\n/g' \
+            tts_MAC/start_mac.sh \
+            tts_MAC/setup_mac.sh \
+            tts_MAC/packaging/build_pkg.sh \
+            tts_MAC/packaging/preinstall \
+            tts_MAC/packaging/postinstall \
+            tts_MAC/packaging/bizvoice-tts \
+            tts_MAC/packaging/com.bizvoice.tts.plist \
+            tts_MAC/packaging/com.bizvoice.tts.daemon.plist
+          chmod +x \
+            tts_MAC/start_mac.sh \
+            tts_MAC/setup_mac.sh \
+            tts_MAC/packaging/build_pkg.sh \
+            tts_MAC/packaging/preinstall \
+            tts_MAC/packaging/postinstall \
+            tts_MAC/packaging/bizvoice-tts
+
+      - name: Build BizVoiceTTS-Mac-arm64.pkg (IndicF5)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PKG_VERSION: ${{ inputs.version || '1.0.0' }}
+          INCLUDE_INDICF5: ${{ inputs.include_indicf5_weights == false && '0' || '1' }}
+          RUN_SMOKE_TEST: ${{ inputs.run_offline_smoke_test == false && '0' || '1' }}
+        run: |
+          ./tts_MAC/packaging/build_pkg.sh
+
+      - name: Generate SHA-256 checksum
+        run: |
+          cd tts_MAC/dist
+          shasum -a 256 BizVoiceTTS-Mac-arm64.pkg > BizVoiceTTS-Mac-arm64.pkg.sha256
+          cat BizVoiceTTS-Mac-arm64.pkg.sha256
+
+      - name: Upload Mac .pkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BizVoiceTTS-Mac-arm64-pkg
+          path: |
+            tts_MAC/dist/BizVoiceTTS-Mac-arm64.pkg
+            tts_MAC/dist/BizVoiceTTS-Mac-arm64.pkg.sha256
+          retention-days: 30

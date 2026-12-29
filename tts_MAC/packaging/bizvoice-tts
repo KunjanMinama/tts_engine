@@ -1,0 +1,105 @@
+#!/bin/bash
+set -euo pipefail
+
+LABEL="com.bizvoice.tts"
+HOME_DIR="/Library/Application Support/BizVoiceTTS"
+AGENT_PLIST="/Library/LaunchAgents/com.bizvoice.tts.plist"
+DAEMON_PLIST="/Library/LaunchDaemons/com.bizvoice.tts.plist"
+DAEMON_SRC="$HOME_DIR/app/packaging/com.bizvoice.tts.daemon.plist"
+
+_console_uid() {
+    local user
+    user="$(stat -f '%Su' /dev/console 2>/dev/null || echo '')"
+    if [ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "loginwindow" ]; then
+        id -u "$user" 2>/dev/null || echo ""
+    fi
+}
+
+_domain_target() {
+    if [ -f "$DAEMON_PLIST" ]; then
+        echo "system"
+        return 0
+    fi
+    local uid
+    uid="$(_console_uid)"
+    if [ -n "$uid" ]; then
+        echo "gui/${uid}"
+        return 0
+    fi
+    echo ""
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+    status)
+        TARGET="$(_domain_target)"
+        echo "BizVoice TTS Home: $HOME_DIR"
+        if [ -n "$TARGET" ]; then
+            launchctl print "${TARGET}/${LABEL}" 2>/dev/null | head -n 30 || echo "Service not loaded in ${TARGET}"
+        else
+            echo "No active GUI session or LaunchDaemon found."
+        fi
+        curl -sk https://127.0.0.1:5004/health || curl -s http://127.0.0.1:5004/health || true
+        echo ""
+        ;;
+    start)
+        TARGET="$(_domain_target)"
+        if [ -f "$DAEMON_PLIST" ]; then
+            sudo launchctl bootstrap system "$DAEMON_PLIST" 2>/dev/null || true
+            sudo launchctl kickstart -k "system/${LABEL}"
+        elif [ -n "$TARGET" ]; then
+            launchctl bootstrap "$TARGET" "$AGENT_PLIST" 2>/dev/null || true
+            launchctl kickstart -k "${TARGET}/${LABEL}"
+        else
+            echo "No GUI console user active; starting headless foreground or run: sudo bizvoice-tts install-daemon"
+            exit 1
+        fi
+        ;;
+    stop)
+        TARGET="$(_domain_target)"
+        if [ -f "$DAEMON_PLIST" ]; then
+            sudo launchctl bootout "system/${LABEL}" 2>/dev/null || true
+        elif [ -n "$TARGET" ]; then
+            launchctl bootout "${TARGET}/${LABEL}" 2>/dev/null || true
+        fi
+        ;;
+    restart)
+        "$0" stop || true
+        sleep 1
+        "$0" start
+        ;;
+    reload)
+        curl -sk -X POST https://127.0.0.1:5004/api/reload || curl -s -X POST http://127.0.0.1:5004/api/reload
+        echo ""
+        ;;
+    logs)
+        tail -n 100 -f "$HOME_DIR/logs/service_stdout.log" "$HOME_DIR/logs/service_stderr.log"
+        ;;
+    install-daemon)
+        echo "Switching BizVoice TTS to headless root LaunchDaemon (CPU mode when no GUI login)..."
+        UID_VAL="$(_console_uid)"
+        if [ -n "$UID_VAL" ]; then
+            launchctl bootout "gui/${UID_VAL}/${LABEL}" 2>/dev/null || true
+        fi
+        sudo rm -f "$AGENT_PLIST"
+        sudo cp "$DAEMON_SRC" "$DAEMON_PLIST"
+        sudo chmod 644 "$DAEMON_PLIST"
+        sudo launchctl bootout "system/${LABEL}" 2>/dev/null || true
+        sudo launchctl bootstrap system "$DAEMON_PLIST"
+        sudo launchctl kickstart -k "system/${LABEL}"
+        ;;
+    uninstall)
+        UID_VAL="$(_console_uid)"
+        if [ -n "$UID_VAL" ]; then
+            launchctl bootout "gui/${UID_VAL}/${LABEL}" 2>/dev/null || true
+        fi
+        sudo launchctl bootout "system/${LABEL}" 2>/dev/null || true
+        sudo rm -f "$AGENT_PLIST" "$DAEMON_PLIST" "/usr/local/bin/bizvoice-tts"
+        sudo rm -rf "$HOME_DIR"
+        echo "Uninstalled BizVoice TTS completely."
+        ;;
+    *)
+        echo "Usage: bizvoice-tts {status|start|stop|restart|reload|logs|install-daemon|uninstall}"
+        exit 1
+        ;;
+esac

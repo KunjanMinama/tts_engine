@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+
+HOME_DIR="/Library/Application Support/BizVoiceTTS"
+APP_DIR="$HOME_DIR/app"
+DEFAULTS_DIR="$APP_DIR/defaults"
+AGENT_PLIST="/Library/LaunchAgents/com.bizvoice.tts.plist"
+LABEL="com.bizvoice.tts"
+
+mkdir -p "$HOME_DIR/voices" "$HOME_DIR/pcm_cache" "$HOME_DIR/logs" "$HOME_DIR/ssl" "$HOME_DIR/models" "$HOME_DIR/hf_cache"
+
+# Preserve user configuration on upgrade: install default tts_config.json only when absent
+if [ ! -f "$HOME_DIR/tts_config.json" ] && [ -f "$DEFAULTS_DIR/tts_config.json" ]; then
+    cp "$DEFAULTS_DIR/tts_config.json" "$HOME_DIR/tts_config.json"
+fi
+
+# Preserve user custom .wav/.txt voices on upgrade: copy defaults only if voices/ has no .wav yet
+if [ -d "$DEFAULTS_DIR/voices" ]; then
+    if [ -f "$DEFAULTS_DIR/voices/README.md" ] && [ ! -f "$HOME_DIR/voices/README.md" ]; then
+        cp "$DEFAULTS_DIR/voices/README.md" "$HOME_DIR/voices/README.md"
+    fi
+    if ! ls "$HOME_DIR/voices/"*.wav >/dev/null 2>&1; then
+        cp -n "$DEFAULTS_DIR/voices/"* "$HOME_DIR/voices/" 2>/dev/null || true
+    fi
+fi
+
+# Preserve user SSL certs if already installed on Mac Studio
+if [ -d "$DEFAULTS_DIR/ssl" ]; then
+    if [ ! -f "$HOME_DIR/ssl/cert.pem" ] && [ -f "$DEFAULTS_DIR/ssl/cert.pem" ]; then
+        cp "$DEFAULTS_DIR/ssl/cert.pem" "$HOME_DIR/ssl/cert.pem"
+    fi
+    if [ ! -f "$HOME_DIR/ssl/key.pem" ] && [ -f "$DEFAULTS_DIR/ssl/key.pem" ]; then
+        cp "$DEFAULTS_DIR/ssl/key.pem" "$HOME_DIR/ssl/key.pem"
+    fi
+fi
+
+chmod -R a+rX "$HOME_DIR/app" "$HOME_DIR/python" "$HOME_DIR/hf_cache" "$HOME_DIR/models" "$HOME_DIR/voices" || true
+chmod 755 "$APP_DIR/start_mac.sh" "$APP_DIR/setup_mac.sh" /usr/local/bin/bizvoice-tts || true
+chown root:wheel "$AGENT_PLIST" || true
+chmod 644 "$AGENT_PLIST" || true
+
+# Grant logged-in console user write access so Aqua LaunchAgent (Metal MPS GPU) and Finder drops work without sudo
+CONSOLE_USER="$(stat -f '%Su' /dev/console 2>/dev/null || echo '')"
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ]; then
+    CONSOLE_UID="$(id -u "$CONSOLE_USER" 2>/dev/null || echo '')"
+    chown -R "${CONSOLE_USER}:staff" \
+        "$HOME_DIR/voices" \
+        "$HOME_DIR/pcm_cache" \
+        "$HOME_DIR/logs" \
+        "$HOME_DIR/tts_config.json" \
+        "$HOME_DIR/ssl"
+    [ -f "$HOME_DIR/ssl/key.pem" ] && chmod 600 "$HOME_DIR/ssl/key.pem"
+
+    if [ -n "$CONSOLE_UID" ] && launchctl print "gui/${CONSOLE_UID}" >/dev/null 2>&1; then
+        launchctl bootout "gui/${CONSOLE_UID}/${LABEL}" >/dev/null 2>&1 || true
+        launchctl bootstrap "gui/${CONSOLE_UID}" "$AGENT_PLIST"
+        launchctl kickstart -k "gui/${CONSOLE_UID}/${LABEL}" || true
+    fi
+fi
+
+exit 0

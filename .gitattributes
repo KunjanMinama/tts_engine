@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.plist text eol=lf
+preinstall text eol=lf
+postinstall text eol=lf
+bizvoice-tts text eol=lf

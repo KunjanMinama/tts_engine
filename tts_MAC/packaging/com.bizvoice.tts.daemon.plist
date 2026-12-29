@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.bizvoice.tts</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Library/Application Support/BizVoiceTTS/app/start_mac.sh</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Library/Application Support/BizVoiceTTS/app</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>BIZVOICE_TTS_HOME</key>
+        <string>/Library/Application Support/BizVoiceTTS</string>
+        <key>PYTORCH_ENABLE_MPS_FALLBACK</key>
+        <string>1</string>
+        <key>PYTOCH_ENABLE_MPS_FALLBACK</key>
+        <string>1</string>
+        <key>TOKENIZERS_PARALLELISM</key>
+        <string>false</string>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/Library/Application Support/BizVoiceTTS/logs/service_stdout.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Library/Application Support/BizVoiceTTS/logs/service_stderr.log</string>
+</dict>
+</plist>

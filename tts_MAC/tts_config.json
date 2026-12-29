@@ -1,0 +1,49 @@
+{
+  "port": 5004,
+  "host": "0.0.0.0",
+  "public_url": "https://bizagent.bizrtc.com:5004",
+  "auto_bot_enabled": true,
+  "default_provider": "indicf5",
+  "indicf5": {
+    "repo_id": "ai4bharat/IndicF5",
+    "local_models_dir": "models",
+    "hf_cache_dir": "hf_cache",
+    "voices_dir": "voices",
+    "default_voice": "default",
+    "default_ref_audio": "voices/default.wav",
+    "default_ref_text": "",
+    "device": "auto",
+    "vocoder_device": "auto",
+    "dtype": "float32",
+    "compile": false,
+    "nfe_step": 12,
+    "cfg_strength": 2.0,
+    "sway_sampling_coef": -1.0,
+    "speed": 1.05,
+    "target_rms": 0.1,
+    "cross_fade_duration": 0.12,
+    "chunk_max_chars": 160,
+    "cache_ref_audio": true,
+    "warmup": true,
+    "offline_only": true,
+    "cpu_threads": 8,
+    "clear_mps_cache": false,
+    "voices": {}
+  },
+  "defaults": {
+    "lang": "hi",
+    "speed": 1.05,
+    "indicf5_voice": "default",
+    "fallback_text": "One moment please, I am checking that for you.",
+    "fallback_delay_ms": 4000
+  },
+  "extensions": {
+    "5105": {
+      "provider": "indicf5",
+      "voice": "default",
+      "lang": "hi",
+      "speed": 1.05,
+      "nfe_step": 12
+    }
+  }
+}

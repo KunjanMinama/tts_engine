@@ -1,0 +1,31 @@
+# Virtual environments & caches
+venv/
+.venv/
+*/venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.code-workspace
+
+# Large TTS / ML model weights & audio files
+*.onnx
+*.onnx.json
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.wav
+*.pkg
+pcm_cache/
+.tts_cache.json
+hf_cache/
+dist/
+build/
+tts_MAC/models/indicf5/
+tts_MAC/models/vocos/
+tts_MAC/logs/
+
+# SSL private keys & certificates
+ssl/
+*.pem
+*.key
