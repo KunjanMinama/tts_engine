@@ -11,29 +11,29 @@ on:
         description: "Bundle AI4Bharat IndicF5 + Vocos offline weights in .pkg"
         type: boolean
         required: false
-        default: true
+        default: false
       run_offline_smoke_test:
         description: "Run offline HF_HUB_OFFLINE=1 IndicF5 synthesis test before packaging"
         type: boolean
         required: false
-        default: true
+        default: false
       runner:
         description: "macOS arm64 runner image"
         type: choice
         options:
-          - macos-15
           - macos-14
+          - macos-15
           - macos-26
           - macos-latest
         required: false
-        default: "macos-15"
+        default: "macos-14"
   push:
     tags:
       - "tts-mac-v*"
 
 jobs:
   build-mac-pkg:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-14' }}
     timeout-minutes: 60
 
     steps:
@@ -86,8 +86,8 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PKG_VERSION: ${{ inputs.version || '1.0.0' }}
-          INCLUDE_INDICF5: ${{ inputs.include_indicf5_weights == false && '0' || '1' }}
-          RUN_SMOKE_TEST: ${{ inputs.run_offline_smoke_test == false && '0' || '1' }}
+          INCLUDE_INDICF5: ${{ inputs.include_indicf5_weights == true && '1' || '0' }}
+          RUN_SMOKE_TEST: ${{ inputs.run_offline_smoke_test == true && '1' || '0' }}
         run: |
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [[ "${GITHUB_REF_NAME:-}" == tts-mac-v* ]]; then
             export PKG_VERSION="${GITHUB_REF_NAME#tts-mac-v}"

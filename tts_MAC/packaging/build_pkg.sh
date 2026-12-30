@@ -155,7 +155,16 @@ chmod 755 \
     "$SCRIPTS_DIR/postinstall"
 chmod 644 "${PAYLOAD_ROOT}/Library/LaunchAgents/com.bizvoice.tts.plist"
 
-# 4. Offline smoke test verifying bundled Python + IndicF5 offline load + synthesis
+# 4. Verify bundled Python imports (and full offline synthesis when weights are included)
+echo "[build_pkg] Verifying bundled Python imports..."
+PYTHONPATH="$STAGE_HOME/app" "$PY_BIN" -c "
+import fastapi, uvicorn, torch, torchaudio, transformers, soundfile, vocos
+from f5_tts.infer.utils_infer import infer_batch_process, load_model, load_vocoder
+import tts_service
+from providers import IndicF5Provider
+print('Import verification OK | routes=', len(tts_service.app.routes))
+"
+
 if [ "$RUN_SMOKE_TEST" = "1" ] && [ "$INCLUDE_INDICF5" = "1" ]; then
     echo "[build_pkg] Running offline IndicF5 load and synthesis smoke test..."
     SMOKE_VOICES="$WORK_DIR/smoke_voices"
