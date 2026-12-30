@@ -21,19 +21,18 @@ on:
         description: "macOS arm64 runner image"
         type: choice
         options:
-          - macos-14
           - macos-15
           - macos-26
           - macos-latest
         required: false
-        default: "macos-14"
+        default: "macos-15"
   push:
     tags:
       - "tts-mac-v*"
 
 jobs:
   build-mac-pkg:
-    runs-on: ${{ inputs.runner || 'macos-14' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
 
     steps:
