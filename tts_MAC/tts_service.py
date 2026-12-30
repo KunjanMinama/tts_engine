@@ -315,6 +315,8 @@ async def lifespan(_app: FastAPI):
             offline_only=bool(indic_cfg.get("offline_only", True)),
             cpu_threads=int(indic_cfg.get("cpu_threads", 8)),
             clear_mps_cache=bool(indic_cfg.get("clear_mps_cache", False)),
+            transliterate_english=bool(indic_cfg.get("transliterate_english", True)),
+            phonetic_map=indic_cfg.get("phonetic_map") if isinstance(indic_cfg.get("phonetic_map"), dict) else None,
         )
     )
 

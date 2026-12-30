@@ -94,7 +94,11 @@ cp "$TTS_MAC_DIR/setup_mac.sh" "$STAGE_HOME/app/"
 cp "$TTS_MAC_DIR/README.md" "$STAGE_HOME/app/"
 cp "$TTS_MAC_DIR/providers/__init__.py" "$STAGE_HOME/app/providers/"
 cp "$TTS_MAC_DIR/providers/base.py" "$STAGE_HOME/app/providers/"
+cp "$TTS_MAC_DIR/providers/en_to_devanagari.py" "$STAGE_HOME/app/providers/"
 cp "$TTS_MAC_DIR/providers/indicf5_provider.py" "$STAGE_HOME/app/providers/"
+if [ -f "$TTS_MAC_DIR/providers/cmudict.json.gz" ]; then
+    cp "$TTS_MAC_DIR/providers/cmudict.json.gz" "$STAGE_HOME/app/providers/"
+fi
 cp "$TTS_MAC_DIR/tts_config.json" "$STAGE_HOME/app/defaults/tts_config.json"
 cp "$TTS_MAC_DIR/packaging/com.bizvoice.tts.daemon.plist" "$STAGE_HOME/app/packaging/"
 
@@ -162,6 +166,8 @@ import fastapi, uvicorn, torch, torchaudio, transformers, soundfile, vocos
 from f5_tts.infer.utils_infer import infer_batch_process, load_model, load_vocoder
 import tts_service
 from providers import IndicF5Provider
+from providers.en_to_devanagari import english_to_devanagari
+assert english_to_devanagari('Hello')
 print('Import verification OK | routes=', len(tts_service.app.routes))
 "
 

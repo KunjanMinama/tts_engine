@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from .base import BaseTTSProvider, TARGET_SAMPLE_RATE, to_target_pcm_int16
+from .en_to_devanagari import english_to_devanagari
 
 
 @dataclass
@@ -64,6 +65,8 @@ class IndicF5Provider(BaseTTSProvider):
         offline_only: bool = True,
         cpu_threads: int = 8,
         clear_mps_cache: bool = False,
+        transliterate_english: bool = True,
+        phonetic_map: dict[str, str] | None = None,
     ) -> None:
         self.voices_dir = voices_dir
         self.local_models_dir = local_models_dir
@@ -91,6 +94,10 @@ class IndicF5Provider(BaseTTSProvider):
         self.offline_only = bool(offline_only)
         self.cpu_threads = max(1, int(cpu_threads))
         self.clear_mps_cache = bool(clear_mps_cache)
+        self.transliterate_english = bool(transliterate_english)
+        self.phonetic_map: dict[str, str] = (
+            dict(phonetic_map) if isinstance(phonetic_map, dict) else {}
+        )
 
         self.model: Any = None
         self.ema_model: Any = None
@@ -455,6 +462,11 @@ class IndicF5Provider(BaseTTSProvider):
         self.default_ref_text = indic_cfg.get("default_ref_text", self.default_ref_text)
         self.cache_ref_audio = bool(indic_cfg.get("cache_ref_audio", self.cache_ref_audio))
         self.clear_mps_cache = bool(indic_cfg.get("clear_mps_cache", self.clear_mps_cache))
+        self.transliterate_english = bool(
+            indic_cfg.get("transliterate_english", self.transliterate_english)
+        )
+        if isinstance(indic_cfg.get("phonetic_map"), dict):
+            self.phonetic_map = dict(indic_cfg["phonetic_map"])
         if isinstance(indic_cfg.get("voices"), dict):
             self.voices_map = dict(indic_cfg["voices"])
         self.refresh_voices()
@@ -533,10 +545,15 @@ class IndicF5Provider(BaseTTSProvider):
             tmp_in_path = tmp_in.name
         proc_audio_path = None
         try:
+            eff_transcript = (
+                english_to_devanagari(transcript, phonetic_map=self.phonetic_map)
+                if self.transliterate_english
+                else transcript
+            )
             sf.write(tmp_in_path, mono, int(src_sr), subtype="PCM_16")
             proc_audio_path, clean_ref_text = self._preprocess_ref(
                 tmp_in_path,
-                transcript,
+                eff_transcript,
                 show_info=lambda *_a, **_kw: None,
                 device=self.device,
             )
@@ -591,6 +608,10 @@ class IndicF5Provider(BaseTTSProvider):
             raise RuntimeError("IndicF5Provider is not loaded")
 
         clean_text = str(text or "").strip()
+        if not clean_text:
+            return b""
+        if self.transliterate_english:
+            clean_text = english_to_devanagari(clean_text, phonetic_map=self.phonetic_map)
         if not clean_text:
             return b""
 
